@@ -147,6 +147,10 @@ class CachedThreeFingerWaltz(ThreeFingerWaltz):
         Returns:
             Integration result (from cache or fresh execution)
         """
+        # A completed waltz is irreversible: never replay it from cache.
+        if self._completed:
+            return super().__call__(patterns)
+
         # Try cache first
         cached = self.cache.get(patterns)
         if cached is not None:
