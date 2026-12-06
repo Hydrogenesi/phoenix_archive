@@ -37,6 +37,10 @@ class IdentityRecursion(list):
             "status": "recursive",
         }
 
+    def to_dict(self) -> dict:
+        """Serializable form with the steps and the metadata."""
+        return {**self.meta, "sequence": list(self)}
+
     def __getitem__(self, key):
         if isinstance(key, str):
             if key == "sequence":
