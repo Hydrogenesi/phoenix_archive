@@ -2,6 +2,7 @@
 Unit Tests for Telemetry Module
 """
 
+import pytest
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))))
@@ -96,7 +97,7 @@ class TestWaltzMetrics:
         summary = metrics.get_summary()
         
         assert summary["total_executions"] == 2
-        assert summary["avg_duration_seconds"] == 0.15
+        assert summary["avg_duration_seconds"] == pytest.approx(0.15)
         assert summary["error_count"] == 1
         assert summary["error_rate"] > 0
         assert "uptime_seconds" in summary

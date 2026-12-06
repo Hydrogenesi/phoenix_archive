@@ -8,26 +8,60 @@ class FirstBinding:
     """Triadic emergence: bind two forces with a stabilizer."""
 
     def apply(self, a: str, b: str, stabilizer: str) -> dict:
+        if not (a and b and stabilizer):
+            raise ValueError("All parameters (a, b, stabilizer) must be non-empty")
         return {
             "tension_pair": (a, b),
             "stabilizer": stabilizer,
             "triad": (a, stabilizer, b),
+            "pattern": "triadic_formation",
+            "status": "bound",
         }
+
+
+class IdentityRecursion(list):
+    """The IM→ME sequence, which also answers metadata keys.
+
+    It is a plain list of steps, so ``result[0]``, ``len(result)`` and list
+    comparison work as before. String keys read the metadata:
+    ``result["identity"]``, ``result["depth"]``, ``result["sequence"]``,
+    ``result["pattern"]`` and ``result["status"]``.
+    """
+
+    def __init__(self, identity: str, depth: int, steps: List[str]):
+        super().__init__(steps)
+        self.meta = {
+            "identity": identity,
+            "depth": depth,
+            "pattern": "observer_observed_recursion",
+            "status": "recursive",
+        }
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            if key == "sequence":
+                return list(self)
+            return self.meta[key]
+        return super().__getitem__(key)
 
 
 @dataclass
 class IM_ME:
     """Identity recursion operator."""
 
-    def recurse(self, identity: str, depth: int = 3) -> List[str]:
+    def recurse(self, identity: str, depth: int = 3) -> IdentityRecursion:
         """
         Generate an IM→ME recursion sequence.
         """
+        if not identity:
+            raise ValueError("Identity cannot be empty")
+        if depth < 1:
+            raise ValueError("Depth must be at least 1")
         sequence = []
         for i in range(depth):
             sequence.append(f"IM({identity})")
             sequence.append(f"ME({identity})")
-        return sequence
+        return IdentityRecursion(identity, depth, sequence)
 
 
 @dataclass
@@ -38,9 +72,17 @@ class PhoenixIgnition:
         """
         Collapse to core and re-emerge as apex.
         """
+        if not state:
+            raise ValueError("State cannot be empty")
         core = f"core::{state}"
         apex = f"apex::{state}"
-        return {"collapsed": core, "risen": apex}
+        return {
+            "original": state,
+            "collapsed": core,
+            "risen": apex,
+            "pattern": "burn_collapse_rise",
+            "status": "ignited",
+        }
 
 
 @dataclass

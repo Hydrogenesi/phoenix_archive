@@ -26,13 +26,10 @@ class TestStabilizerExtraction:
         assert result["extracted_core"] == "neutron-stabilizer"
 
     def test_extraction_empty_state(self):
-        """Test extraction with empty state."""
+        """Test that an empty state is rejected (same contract as tests/hydrogenesi)."""
         extractor = StabilizerExtraction()
-        result = extractor.apply({})
-        
-        assert result["pre_seed"] is None
-        assert result["core_void"] is None
-        assert result["extracted_core"] is None
+        with pytest.raises(ValueError, match="State must contain 'core' and 'shell' keys"):
+            extractor.apply({})
 
 
 class TestAGNReplication:
@@ -41,7 +38,7 @@ class TestAGNReplication:
     def test_replication_basic(self):
         """Test basic AGN replication."""
         agn = AGNReplication(compression_factor=0.8, replication_factor=2)
-        offspring = agn.apply(mass=1000.0)
+        offspring = agn.apply(mass=1000.0)["offspring"]
         
         assert len(offspring) == 2
         assert offspring == [400.0, 400.0]
@@ -49,7 +46,7 @@ class TestAGNReplication:
     def test_replication_high_compression(self):
         """Test replication with high compression factor."""
         agn = AGNReplication(compression_factor=0.9, replication_factor=3)
-        offspring = agn.apply(mass=1000.0)
+        offspring = agn.apply(mass=1000.0)["offspring"]
         
         assert len(offspring) == 3
         assert offspring == [300.0, 300.0, 300.0]
@@ -58,7 +55,7 @@ class TestAGNReplication:
         """Test that total mass is conserved through compression."""
         agn = AGNReplication(compression_factor=0.8, replication_factor=4)
         input_mass = 2000.0
-        offspring = agn.apply(mass=input_mass)
+        offspring = agn.apply(mass=input_mass)["offspring"]
         
         total_offspring_mass = sum(offspring)
         compressed_mass = input_mass * 0.8
@@ -95,7 +92,7 @@ class TestLineageLogic:
     def test_lineage_basic(self):
         """Test basic lineage generation."""
         logic = LineageLogic()
-        lineage = logic.apply(root="root-galaxy", generations=4)
+        lineage = logic.apply(root="root-galaxy", generations=4)["lineage_chain"]
         
         assert len(lineage) == 4
         assert lineage[0] == "root-galaxy::gen-0"
@@ -106,7 +103,7 @@ class TestLineageLogic:
     def test_lineage_single_generation(self):
         """Test lineage with single generation."""
         logic = LineageLogic()
-        lineage = logic.apply(root="origin-star", generations=1)
+        lineage = logic.apply(root="origin-star", generations=1)["lineage_chain"]
         
         assert len(lineage) == 1
         assert lineage[0] == "origin-star::gen-0"
@@ -114,7 +111,7 @@ class TestLineageLogic:
     def test_lineage_zero_generations(self):
         """Test lineage with zero generations."""
         logic = LineageLogic()
-        lineage = logic.apply(root="test", generations=0)
+        lineage = logic.apply(root="test", generations=0)["lineage_chain"]
         
         assert len(lineage) == 0
 
@@ -122,7 +119,7 @@ class TestLineageLogic:
         """Test that lineage maintains root reference."""
         logic = LineageLogic()
         root = "cosmic-root"
-        lineage = logic.apply(root=root, generations=5)
+        lineage = logic.apply(root=root, generations=5)["lineage_chain"]
         
         for gen in lineage:
             assert root in gen
