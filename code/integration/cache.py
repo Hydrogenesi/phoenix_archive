@@ -197,7 +197,7 @@ class CachedThreeFingerWaltz(ThreeFingerWaltz):
             "total_waltz_requests": total_requests
         }
     
-    def reverse_waltz(self):
+    def reverse_waltz(self) -> Optional[Dict[str, Any]]:
         """Reverse the last completion and drop cached results.
 
         Without this, a reversed waltz called with the same patterns would
