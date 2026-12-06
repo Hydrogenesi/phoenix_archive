@@ -148,8 +148,13 @@ class CachedThreeFingerWaltz(ThreeFingerWaltz):
             Integration result (from cache or fresh execution)
         """
         # A completed waltz is irreversible: never replay it from cache.
+        # The call still counts as a miss and carries the usual cache keys.
         if self._completed:
-            return super().__call__(patterns)
+            self._cache_misses += 1
+            result = super().__call__(patterns)
+            result["from_cache"] = False
+            result["cache_hit"] = False
+            return result
 
         # Try cache first
         cached = self.cache.get(patterns)
@@ -192,6 +197,18 @@ class CachedThreeFingerWaltz(ThreeFingerWaltz):
             "total_waltz_requests": total_requests
         }
     
+    def reverse_waltz(self):
+        """Reverse the last completion and drop cached results.
+
+        Without this, a reversed waltz called with the same patterns would
+        replay the old WALTZ_COMPLETE result from cache while is_complete()
+        reports False.
+        """
+        result = super().reverse_waltz()
+        if result and result.get("status") == "REVERSED":
+            self.cache.clear()
+        return result
+
     def reset(self):
         """Reset waltz and clear cache."""
         super().reset()
