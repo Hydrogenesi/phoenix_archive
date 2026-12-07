@@ -1,6 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
-from typing import List, Tuple, Optional
+from typing import Any, Dict, List, Tuple, Optional
 
 
 @dataclass
@@ -37,7 +37,7 @@ class IdentityRecursion(list):
             "status": "recursive",
         }
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> Dict[str, Any]:
         """Serializable form with the steps and the metadata."""
         return {**self.meta, "sequence": list(self)}
 
