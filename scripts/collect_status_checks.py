@@ -7,7 +7,6 @@ GitHub results map: success -> PASS, skipped -> SKIPPED, failure/cancelled/anyth
 from __future__ import annotations
 
 import argparse
-import glob
 import json
 import sys
 from datetime import datetime, timezone
@@ -36,7 +35,7 @@ def collect(needs: dict, legs: list[dict]) -> list[dict]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--needs-json", required=True, help="file containing toJSON(needs)")
-    ap.add_argument("--legs-glob", default="", help="glob of matrix leg result files")
+    ap.add_argument("--legs-dir", default="", help="directory holding leg-*/<file>.json matrix leg results")
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--commit-sha", required=True)
     ap.add_argument("--output", required=True)
@@ -47,8 +46,9 @@ def main(argv=None) -> int:
     with open(confine(a.needs_json), encoding="utf-8") as fh:
         needs = json.load(fh)
     legs = []
-    for path in sorted(glob.glob(a.legs_glob)) if a.legs_glob else []:
-        with open(confine(path), encoding="utf-8") as fh:
+    legs_dir = confine(a.legs_dir) if a.legs_dir else None
+    for path in sorted(legs_dir.glob("leg-*/*.json")) if legs_dir else []:
+        with open(confine(path, legs_dir), encoding="utf-8") as fh:
             legs.append(json.load(fh))
     doc = {"governance_version": "1.0", "run_id": a.run_id, "commit_sha": a.commit_sha,
            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),

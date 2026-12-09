@@ -77,30 +77,35 @@ def _check_contract(inp: Inputs, f: _Findings):
         f.add("contract", "GOVERNANCE_VERSION_MISMATCH", f"documents disagree on governance_version: {sorted(map(str, versions))}")
 
 
+def _doc_ids(label: str, d: dict, f: _Findings) -> tuple[str | None, str | None]:
+    """Validate one document's run_id and commit_sha; return the usable values."""
+    rid, sha = d.get("run_id"), d.get("commit_sha")
+    good_rid = good_sha = None
+    if not rid:
+        f.add("metadata", "RUN_ID_MISSING", f"{label}: run_id missing")
+    elif not isinstance(rid, str) or not RUN_ID_RE.match(rid):
+        f.add("metadata", "RUN_ID_INVALID", f"{label}: run_id {rid!r} invalid")
+    else:
+        good_rid = rid
+    if not isinstance(sha, str) or not SHA_RE.match(sha) or sha == ZERO_SHA:
+        f.add("metadata", "COMMIT_SHA_INVALID", f"{label}: commit_sha {sha!r} invalid")
+    else:
+        good_sha = sha
+    return good_rid, good_sha
+
+
 def _check_metadata(inp: Inputs, f: _Findings):
     docs = {"provenance": _d(inp.provenance), "validation_summary": _d(inp.summary), "status_checks": _d(inp.status)}
-    run_ids, shas = set(), set()
-    for label, d in docs.items():
-        rid = d.get("run_id")
-        if not rid:
-            f.add("metadata", "RUN_ID_MISSING", f"{label}: run_id missing")
-        elif not isinstance(rid, str) or not RUN_ID_RE.match(rid):
-            f.add("metadata", "RUN_ID_INVALID", f"{label}: run_id {rid!r} invalid")
-        else:
-            run_ids.add(rid)
-        sha = d.get("commit_sha")
-        if not isinstance(sha, str) or not SHA_RE.match(sha) or sha == ZERO_SHA:
-            f.add("metadata", "COMMIT_SHA_INVALID", f"{label}: commit_sha {sha!r} invalid")
-        else:
-            shas.add(sha)
+    pairs = [_doc_ids(label, d, f) for label, d in docs.items()]
+    run_ids = {r for r, _ in pairs if r}
+    shas = {s for _, s in pairs if s}
     if len(run_ids) > 1:
         f.add("metadata", "RUN_ID_MISMATCH", f"run_id differs across documents: {sorted(run_ids)}")
     if len(shas) > 1:
         f.add("metadata", "COMMIT_SHA_MISMATCH", "commit_sha differs across documents")
     for rid in run_ids:
-        for sha in shas:
-            if rid.split("-")[1] != sha[:7]:
-                f.add("metadata", "RUN_ID_SHA_MISMATCH", f"run_id {rid} does not embed commit {sha[:7]}")
+        for sha in (x for x in shas if rid.split("-")[1] != x[:7]):
+            f.add("metadata", "RUN_ID_SHA_MISMATCH", f"run_id {rid} does not embed commit {sha[:7]}")
     url = docs["provenance"].get("workflow_url")
     if not isinstance(url, str) or not WORKFLOW_URL_RE.match(url):
         f.add("metadata", "WORKFLOW_URL_INVALID", f"workflow_url {url!r} invalid")
@@ -213,30 +218,33 @@ def effective_status(check: dict) -> str:
     return "PASS"
 
 
+def _required_check_findings(name: str, entries: list[dict], skip_ok: bool, f: _Findings):
+    if not entries:
+        f.add("status_checks", "REQUIRED_CHECK_MISSING", f"required check {name!r} missing")
+        return
+    if len(entries) > 1:
+        f.add("status_checks", "DUPLICATE_CHECK", f"check {name!r} reported {len(entries)} times")
+    for c in entries:
+        eff = effective_status(c)
+        if eff == "FAIL" and c.get("status") == "PASS" and c.get("matrix"):
+            f.add("status_checks", "MATRIX_AGGREGATE_FAIL", f"check {name!r} has failing matrix legs")
+        elif eff == "FAIL":
+            f.add("status_checks", "REQUIRED_CHECK_FAILED", f"required check {name!r} failed")
+        elif eff == "SKIPPED" and not skip_ok:
+            f.add("status_checks", "REQUIRED_CHECK_SKIPPED", f"required check {name!r} was skipped")
+
+
 def _check_status(inp: Inputs, f: _Findings):
     pol, st = _d(inp.policy), _d(inp.status)
     checks = [c for c in st.get("checks") or [] if isinstance(c, dict)]
+    required = pol.get("required_checks", [])
     by_name: dict[str, list[dict]] = {}
     for c in checks:
         by_name.setdefault(c.get("name"), []).append(c)
-    skip_ok = pol.get("skipped_counts_as_pass", False)
-    for name in pol.get("required_checks", []):
-        entries = by_name.get(name)
-        if not entries:
-            f.add("status_checks", "REQUIRED_CHECK_MISSING", f"required check {name!r} missing")
-            continue
-        if len(entries) > 1:
-            f.add("status_checks", "DUPLICATE_CHECK", f"check {name!r} reported {len(entries)} times")
-        for c in entries:
-            raw, eff = c.get("status"), effective_status(c)
-            if eff == "FAIL" and raw == "PASS" and c.get("matrix"):
-                f.add("status_checks", "MATRIX_AGGREGATE_FAIL", f"check {name!r} has failing matrix legs")
-            elif eff == "FAIL":
-                f.add("status_checks", "REQUIRED_CHECK_FAILED", f"required check {name!r} failed")
-            elif eff == "SKIPPED" and not skip_ok:
-                f.add("status_checks", "REQUIRED_CHECK_SKIPPED", f"required check {name!r} was skipped")
+    for name in required:
+        _required_check_findings(name, by_name.get(name, []), pol.get("skipped_counts_as_pass", False), f)
     for c in checks:
-        if c.get("name") not in pol.get("required_checks", []) and effective_status(c) == "FAIL":
+        if c.get("name") not in required and effective_status(c) == "FAIL":
             f.add("status_checks", "CHECK_FAILED", f"check {c.get('name')!r} failed")
 
 

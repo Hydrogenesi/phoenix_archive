@@ -124,3 +124,17 @@ def test_build_validation_summary_rejects_xml_entities(tmp_path):
     j.write_text('<?xml version="1.0"?><!DOCTYPE t [<!ENTITY a "aaaa">]><testsuites>&a;</testsuites>')
     with pytest.raises(EntitiesForbidden):
         bvs.summarize(str(j), None, ".", 0)
+
+
+def test_collect_status_checks_cli_reads_legs_dir(tmp_path):
+    n = tmp_path / "needs.json"
+    n.write_text(json.dumps({"integration-suite": {"result": "success"}}))
+    leg = tmp_path / "inputs" / "leg-integration-suite-3.12" / "r.json"
+    leg.parent.mkdir(parents=True)
+    leg.write_text(json.dumps({"check": "integration-suite", "key": "py3.12", "result": "failure"}))
+    out = tmp_path / "status.json"
+    rid = "20261207T080000Z-4f2a9c1-1"
+    assert csc.main(["--needs-json", str(n), "--legs-dir", "inputs", "--run-id", rid,
+                     "--commit-sha", SHA, "--output", str(out)]) == 0
+    check = json.loads(out.read_text())["checks"][0]
+    assert check["matrix"] == [{"key": "py3.12", "status": "FAIL"}]

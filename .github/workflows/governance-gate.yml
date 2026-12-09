@@ -164,7 +164,7 @@ jobs:
         run: |
           printf '%s' "$NEEDS" > needs.json
           python scripts/collect_status_checks.py --needs-json needs.json \
-            --legs-glob 'inputs/leg-*/*.json' --run-id "$RUN_ID" --commit-sha "$GITHUB_SHA" \
+            --legs-dir inputs --run-id "$RUN_ID" --commit-sha "$GITHUB_SHA" \
             --output staging/status_checks.json
 
       - name: Archive environment
