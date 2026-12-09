@@ -41,22 +41,23 @@ def main(argv=None) -> int:
     ap.add_argument("--commit-sha", required=True)
     ap.add_argument("--output", required=True)
     a = ap.parse_args(argv)
-    with open(a.needs_json, encoding="utf-8") as fh:
+    sys.path.insert(0, __file__.rsplit("/", 1)[0])
+    from governance_schemas import schema_errors
+    from run_artifacts import confine
+    with open(confine(a.needs_json), encoding="utf-8") as fh:
         needs = json.load(fh)
     legs = []
     for path in sorted(glob.glob(a.legs_glob)) if a.legs_glob else []:
-        with open(path, encoding="utf-8") as fh:
+        with open(confine(path), encoding="utf-8") as fh:
             legs.append(json.load(fh))
     doc = {"governance_version": "1.0", "run_id": a.run_id, "commit_sha": a.commit_sha,
            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "checks": collect(needs, legs)}
-    sys.path.insert(0, __file__.rsplit("/", 1)[0])
-    from governance_schemas import schema_errors
     errs = schema_errors("status_checks", doc)
     if errs:
         print("status_checks.json failed its schema:\n  " + "\n  ".join(errs), file=sys.stderr)
         return 1
-    with open(a.output, "x", encoding="utf-8") as fh:
+    with open(confine(a.output), "x", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
     return 0

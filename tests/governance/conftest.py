@@ -60,3 +60,9 @@ class Run:
 @pytest.fixture
 def run(tmp_path) -> Run:
     return Run(tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _cwd_in_tmp(tmp_path, monkeypatch):
+    """CLI scripts confine their path arguments to the working directory; run them from tmp_path."""
+    monkeypatch.chdir(tmp_path)

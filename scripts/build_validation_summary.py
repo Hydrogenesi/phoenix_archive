@@ -13,10 +13,14 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_artifacts import confine  # noqa: E402
 
 
 def summarize(junit_path: str, coverage_path: str | None, p0_pattern: str, warnings: int) -> dict:
-    root = ET.parse(junit_path).getroot()
+    root = ET.parse(confine(junit_path)).getroot()
     cases = root.iter("testcase")
     p0 = re.compile(p0_pattern)
     total = passed = failed = p0_total = p0_passed = 0
@@ -32,7 +36,7 @@ def summarize(junit_path: str, coverage_path: str | None, p0_pattern: str, warni
             p0_passed += ok
     cov = 0.0
     if coverage_path:
-        with open(coverage_path, encoding="utf-8") as fh:
+        with open(confine(coverage_path), encoding="utf-8") as fh:
             cov = round(float(json.load(fh)["totals"]["percent_covered"]), 2)
     return {"total_tests": total, "passed": passed, "failed": failed, "p0_total": p0_total,
             "p0_passed": p0_passed, "warnings": warnings, "coverage_percent": cov}
@@ -51,7 +55,7 @@ def main(argv=None) -> int:
     doc = {"governance_version": "1.0", "run_id": a.run_id, "commit_sha": a.commit_sha,
            "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            **summarize(a.junit, a.coverage, a.p0_pattern, a.warnings)}
-    with open(a.output, "x", encoding="utf-8") as fh:
+    with open(confine(a.output), "x", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
     print(json.dumps(doc))

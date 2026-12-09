@@ -96,7 +96,7 @@ def _check_metadata(inp: Inputs, f: _Findings):
     if len(run_ids) > 1:
         f.add("metadata", "RUN_ID_MISMATCH", f"run_id differs across documents: {sorted(run_ids)}")
     if len(shas) > 1:
-        f.add("metadata", "COMMIT_SHA_MISMATCH", f"commit_sha differs across documents")
+        f.add("metadata", "COMMIT_SHA_MISMATCH", "commit_sha differs across documents")
     for rid in run_ids:
         for sha in shas:
             if rid.split("-")[1] != sha[:7]:
@@ -156,35 +156,51 @@ def _check_artifacts(inp: Inputs, f: _Findings):
         f.add(control, code, msg)
 
 
-def _check_provenance(inp: Inputs, f: _Findings, paths_ok: bool):
-    pol, prov = _d(inp.policy), _d(inp.provenance)
+def _signature_findings(inp: Inputs, f: _Findings, paths_ok: bool):
+    prov = _d(inp.provenance)
     sig = _d(prov.get("signature"))
+    if not sig.get("present") or sig.get("method") in (None, "none"):
+        f.add("provenance", "SIGNATURE_MISSING", "run is not signed")
+        return
+    if sig.get("valid") is not True:
+        f.add("provenance", "SIGNATURE_INVALID", "signature verification failed")
+        return
+    if not (paths_ok and sig.get("bundle_path")):
+        return
+    try:
+        if not resolve_artifact(inp.root, sig["bundle_path"], prov["run_dir"]).is_file():
+            f.add("provenance", "SIGNATURE_MISSING", f"signature bundle not found: {sig['bundle_path']}")
+    except PathViolation as exc:
+        f.add("paths", exc.code, str(exc))
+
+
+def _environment_findings(inp: Inputs, f: _Findings, paths_ok: bool):
+    prov = _d(inp.provenance)
+    env = prov.get("environment_archive")
+    if not isinstance(env, dict):
+        f.add("provenance", "ENVIRONMENT_ARCHIVE_MISSING", "environment archive not recorded")
+        return
+    if not paths_ok:
+        return
+    try:
+        target = resolve_artifact(inp.root, env.get("path", ""), prov["run_dir"])
+    except PathViolation as exc:
+        f.add("paths", exc.code, str(exc))
+        return
+    if not target.is_file():
+        f.add("provenance", "ENVIRONMENT_ARCHIVE_MISSING", f"environment archive not found: {env.get('path')}")
+    elif hashlib.sha256(target.read_bytes()).hexdigest() != env.get("sha256"):
+        f.add("artifact", "SHA_MISMATCH", f"sha256 mismatch: {env.get('path')}")
+
+
+def _check_provenance(inp: Inputs, f: _Findings, paths_ok: bool):
+    pol = _d(inp.policy)
     if pol.get("require_signature", True):
-        if not sig.get("present") or sig.get("method") in (None, "none"):
-            f.add("provenance", "SIGNATURE_MISSING", "run is not signed")
-        elif sig.get("valid") is not True:
-            f.add("provenance", "SIGNATURE_INVALID", "signature verification failed")
-        elif paths_ok and sig.get("bundle_path"):
-            try:
-                if not resolve_artifact(inp.root, sig["bundle_path"], prov["run_dir"]).is_file():
-                    f.add("provenance", "SIGNATURE_MISSING", f"signature bundle not found: {sig['bundle_path']}")
-            except PathViolation as exc:
-                f.add("paths", exc.code, str(exc))
-    if pol.get("require_history_valid", True) and prov.get("history_valid") is not True:
+        _signature_findings(inp, f, paths_ok)
+    if pol.get("require_history_valid", True) and _d(inp.provenance).get("history_valid") is not True:
         f.add("provenance", "HISTORY_INVALID", "history validation failed")
     if pol.get("require_environment_archive", True):
-        env = prov.get("environment_archive")
-        if not isinstance(env, dict):
-            f.add("provenance", "ENVIRONMENT_ARCHIVE_MISSING", "environment archive not recorded")
-        elif paths_ok:
-            try:
-                target = resolve_artifact(inp.root, env.get("path", ""), prov["run_dir"])
-                if not target.is_file():
-                    f.add("provenance", "ENVIRONMENT_ARCHIVE_MISSING", f"environment archive not found: {env.get('path')}")
-                elif hashlib.sha256(target.read_bytes()).hexdigest() != env.get("sha256"):
-                    f.add("artifact", "SHA_MISMATCH", f"sha256 mismatch: {env.get('path')}")
-            except PathViolation as exc:
-                f.add("paths", exc.code, str(exc))
+        _environment_findings(inp, f, paths_ok)
 
 
 def effective_status(check: dict) -> str:

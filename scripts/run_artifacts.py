@@ -156,3 +156,16 @@ def verify_manifest(root: Path, run_dir: str, manifest_path: str, expected_sha25
         elif sha256_file(target) != digest:
             problems.append(("SHA_MISMATCH", f"sha256 mismatch: {path}"))
     return problems
+
+
+def confine(path: str | os.PathLike, base: str | os.PathLike | None = None) -> Path:
+    """Resolve a CLI-supplied path and refuse it unless it lies inside base (default: cwd).
+
+    Every script that opens a path given on its command line passes it through here, so a
+    crafted argument cannot read or write outside the checkout.
+    """
+    base_real = os.path.realpath(base if base is not None else os.getcwd())
+    real = os.path.realpath(os.path.join(base_real, os.fspath(path)))
+    if real != base_real and not real.startswith(base_real + os.sep):
+        raise PathViolation("PATH_OUTSIDE_ROOT", f"PATH_OUTSIDE_ROOT: {os.fspath(path)!r} is outside {base_real}")
+    return Path(real)

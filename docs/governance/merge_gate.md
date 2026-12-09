@@ -48,10 +48,10 @@ commit mismatch, missing files and policy-driven thresholds.
 ## Run locally
 ```
 pip install -r requirements-governance.txt
-python -m pytest tests/governance --cov=scripts
+python -m pytest tests/governance --cov=scripts --cov-config=.coveragerc-governance
 ```
 
 ## Known limits
 - Fork PRs get no OIDC token, so they cannot be signed and are BLOCKED while `require_signature` is true.
 - P0 tests are identified by classname (`--p0-pattern`, default the governance suite).
-- Actions are pinned to major tags; pin to commit SHAs if you want stricter supply-chain control.
+- Third-party actions are pinned to full commit SHAs (tag in a trailing comment).

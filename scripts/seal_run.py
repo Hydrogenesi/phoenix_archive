@@ -21,19 +21,19 @@ from governance_schemas import schema_errors  # noqa: E402
 
 def cmd_init(a) -> int:
     rid = ra.generate_run_id(a.commit_sha, a.attempt)
-    print(ra.create_run_dir(Path(a.root), rid).name)
+    print(ra.create_run_dir(ra.confine(a.root), rid).name)
     return 0
 
 
 def cmd_seal(a) -> int:
-    root = Path(a.root)
+    root = ra.confine(a.root)
     run_dir = str(ra.run_dir_for(a.run_id))
     paths = []
     for src in a.artifact:
-        name = Path(src).name
-        rel = f"{run_dir}/{name}"
+        src_path = ra.confine(src, root)
+        rel = f"{run_dir}/{src_path.name}"
         target = ra.resolve_artifact(root, rel, run_dir)
-        with open(src, "rb") as s, open(target, "xb") as d:
+        with open(src_path, "rb") as s, open(target, "xb") as d:
             shutil.copyfileobj(s, d)
         paths.append(rel)
     mpath, msha = ra.seal_run(root, run_dir, a.run_id, paths)
@@ -42,7 +42,7 @@ def cmd_seal(a) -> int:
 
 
 def cmd_provenance(a) -> int:
-    root = Path(a.root)
+    root = ra.confine(a.root)
     run_dir = str(ra.run_dir_for(a.run_id))
     mpath = f"{run_dir}/{ra.MANIFEST_NAME}"
     env = None

@@ -54,14 +54,14 @@ def test_collect_status_checks_cli(tmp_path):
 
 
 def test_seal_run_cli_full_flow(tmp_path, monkeypatch, capsys):
+    root = tmp_path / "repo"
+    root.mkdir()
     srcs = {}
     for name, body in (("validation_summary.json", "{}"), ("status_checks.json", "{}"), ("environment.tar.gz", "env")):
-        p = tmp_path / "in" / name
+        p = root / "staging" / name
         p.parent.mkdir(exist_ok=True)
         p.write_text(body)
         srcs[name] = str(p)
-    root = tmp_path / "repo"
-    root.mkdir()
     assert seal_run.main(["--root", str(root), "init", "--commit-sha", SHA]) == 0
     rid = capsys.readouterr().out.strip()
     args = ["--root", str(root), "seal", "--run-id", rid]

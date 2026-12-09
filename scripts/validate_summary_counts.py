@@ -7,6 +7,10 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_artifacts import confine  # noqa: E402
 
 
 def count_problems(summary: dict, policy: dict | None = None) -> list[tuple[str, str]]:
@@ -41,11 +45,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("summary")
     ap.add_argument("--policy")
     a = ap.parse_args(argv)
-    with open(a.summary, encoding="utf-8") as fh:
+    with open(confine(a.summary), encoding="utf-8") as fh:
         summary = json.load(fh)
     policy = None
     if a.policy:
-        with open(a.policy, encoding="utf-8") as fh:
+        with open(confine(a.policy), encoding="utf-8") as fh:
             policy = json.load(fh)
     problems = count_problems(summary, policy)
     for code, msg in problems:

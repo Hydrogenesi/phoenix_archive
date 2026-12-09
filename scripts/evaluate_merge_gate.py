@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from evaluator import Inputs, evaluate  # noqa: E402
-from run_artifacts import classify_path  # noqa: E402
+from run_artifacts import PathViolation, classify_path, confine  # noqa: E402
 
 DOCS = ("provenance_status.json", "validation_summary.json", "status_checks.json")
 
@@ -33,14 +33,19 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--root", default=".", help="repository root (default: cwd)")
     ap.add_argument("--output", help="where to write the result (default: <run-dir>/merge_gate_result.json)")
     a = ap.parse_args(argv)
-    root = Path(a.root).resolve()
     run_dir = a.run_dir.rstrip("/")
     if classify_path(run_dir + "/x", "reports/runs"):
         print(f"run dir must be reports/runs/<run-id>: {run_dir!r}", file=sys.stderr)
         return 2
-    docs = [_load(root / run_dir / n) for n in DOCS]
-    result = evaluate(Inputs(policy=_load(Path(a.policy)), provenance=docs[0], summary=docs[1], status=docs[2], root=root))
-    out = Path(a.output) if a.output else root / run_dir / "merge_gate_result.json"
+    try:
+        root = confine(a.root)
+        policy_path = confine(a.policy, root)
+        out = confine(a.output, root) if a.output else confine(f"{run_dir}/merge_gate_result.json", root)
+        docs = [_load(confine(f"{run_dir}/{n}", root)) for n in DOCS]
+    except PathViolation as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    result = evaluate(Inputs(policy=_load(policy_path), provenance=docs[0], summary=docs[1], status=docs[2], root=root))
     with open(out, "x", encoding="utf-8") as fh:  # never overwrite a recorded decision
         json.dump(result, fh, indent=2)
         fh.write("\n")

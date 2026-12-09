@@ -15,6 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from governance_schemas import schema_errors  # noqa: E402
+from run_artifacts import confine  # noqa: E402
 
 COLORS = {"APPROVED": "#2e7d32", "BLOCKED": "#c62828", "UNKNOWN": "#757575"}
 
@@ -99,8 +100,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default="reports/dashboard")
     ap.add_argument("--window", type=int, default=30)
     a = ap.parse_args(argv)
-    results, rejected = load_results(Path(a.runs_root))
-    out = Path(a.out)
+    results, rejected = load_results(confine(a.runs_root))
+    out = confine(a.out)
     out.mkdir(parents=True, exist_ok=True)
     tr = trend(results, a.window)
     (out / "history.json").write_text(json.dumps(history(results), indent=2) + "\n")

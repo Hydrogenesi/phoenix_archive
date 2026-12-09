@@ -109,3 +109,29 @@ def test_cli_end_to_end(run, tmp_path):
 
 def test_cli_rejects_bad_run_dir(tmp_path):
     assert emg.main(["--policy", "p.json", "--run-dir", "../etc", "--root", str(tmp_path)]) == 2
+
+
+@pytest.mark.parametrize("arg", ["../escape.json", "/etc/passwd", "a/../../escape"])
+def test_confine_rejects_paths_outside_base(tmp_path, arg):
+    with pytest.raises(ra.PathViolation):
+        ra.confine(arg, tmp_path)
+
+
+def test_confine_rejects_symlink_escape(tmp_path):
+    outside = tmp_path.parent / f"{tmp_path.name}-outside"
+    outside.mkdir()
+    base = tmp_path / "base"
+    base.mkdir()
+    (base / "link").symlink_to(outside)
+    with pytest.raises(ra.PathViolation):
+        ra.confine("link/x.json", base)
+
+
+def test_confine_accepts_inside(tmp_path):
+    assert ra.confine("a/b.json", tmp_path) == (tmp_path / "a" / "b.json").resolve()
+    assert ra.confine(tmp_path / "c.json", tmp_path) == (tmp_path / "c.json").resolve()
+
+
+def test_cli_refuses_policy_outside_root(run, tmp_path):
+    rc = emg.main(["--policy", "/etc/passwd", "--run-dir", run.run_dir, "--root", str(run.root)])
+    assert rc == 2
