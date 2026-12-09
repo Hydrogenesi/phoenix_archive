@@ -1,0 +1,35 @@
+{
+  "schema": "status_checks",
+  "description": "details_url with space",
+  "document": {
+    "governance_version": "1.0",
+    "run_id": "20261207T080000Z-4f2a9c1-1",
+    "commit_sha": "4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39",
+    "generated_at": "2026-12-07T08:00:00Z",
+    "checks": [
+      {
+        "name": "schema-tests",
+        "status": "PASS",
+        "details_url": "https://github.com/a/b/actions/runs/1 x"
+      },
+      {
+        "name": "evaluator-tests",
+        "status": "PASS"
+      },
+      {
+        "name": "integration-suite",
+        "status": "PASS",
+        "matrix": [
+          {
+            "key": "py3.11",
+            "status": "PASS"
+          },
+          {
+            "key": "py3.12",
+            "status": "PASS"
+          }
+        ]
+      }
+    ]
+  }
+}

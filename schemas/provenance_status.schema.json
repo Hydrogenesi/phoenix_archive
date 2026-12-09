@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Hydrogenesi/phoenix_archive/schemas/provenance_status.schema.json",
+  "title": "Provenance status for one run",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "governance_version": {
+      "type": "string",
+      "enum": [
+        "1.0"
+      ],
+      "description": "Governance contract version. Bump with every breaking schema change."
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}-[0-9]{1,6}$",
+      "description": "<UTC YYYYMMDDTHHMMSSZ>-<short sha>-<attempt>"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "Full lowercase git commit SHA-1."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$",
+      "description": "RFC 3339 UTC timestamp ending in Z."
+    },
+    "workflow_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[0-9]+(/attempts/[0-9]+)?$"
+    },
+    "rel_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))(?!.*//)[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+      "description": "Relative POSIX path: no leading slash, no . or .. segments, no backslashes or drive letters."
+    },
+    "check_status": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "SKIPPED"
+      ]
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "governance_version",
+    "run_id",
+    "commit_sha",
+    "workflow_url",
+    "generated_at",
+    "run_dir",
+    "manifest",
+    "signature",
+    "history_valid",
+    "environment_archive"
+  ],
+  "properties": {
+    "governance_version": {
+      "$ref": "#/$defs/governance_version"
+    },
+    "run_id": {
+      "$ref": "#/$defs/run_id"
+    },
+    "commit_sha": {
+      "$ref": "#/$defs/sha"
+    },
+    "workflow_url": {
+      "$ref": "#/$defs/workflow_url"
+    },
+    "generated_at": {
+      "$ref": "#/$defs/timestamp"
+    },
+    "run_dir": {
+      "$ref": "#/$defs/rel_path"
+    },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/rel_path"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "present",
+        "valid",
+        "method"
+      ],
+      "properties": {
+        "present": {
+          "type": "boolean"
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "cosign-keyless",
+            "cosign-key",
+            "gpg",
+            "none"
+          ]
+        },
+        "bundle_path": {
+          "$ref": "#/$defs/rel_path"
+        }
+      }
+    },
+    "history_valid": {
+      "type": "boolean"
+    },
+    "environment_archive": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "path",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "$ref": "#/$defs/rel_path"
+            },
+            "sha256": {
+              "$ref": "#/$defs/sha256"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

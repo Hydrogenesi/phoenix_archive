@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Hydrogenesi/phoenix_archive/schemas/governance_policy.schema.json",
+  "title": "Governance policy",
+  "type": "object",
+  "additionalProperties": false,
+  "$defs": {
+    "governance_version": {
+      "type": "string",
+      "enum": [
+        "1.0"
+      ],
+      "description": "Governance contract version. Bump with every breaking schema change."
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}-[0-9]{1,6}$",
+      "description": "<UTC YYYYMMDDTHHMMSSZ>-<short sha>-<attempt>"
+    },
+    "sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$",
+      "description": "Full lowercase git commit SHA-1."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,6})?Z$",
+      "description": "RFC 3339 UTC timestamp ending in Z."
+    },
+    "workflow_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[0-9]+(/attempts/[0-9]+)?$"
+    },
+    "rel_path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.?(/|$))(?!.*//)[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$",
+      "description": "Relative POSIX path: no leading slash, no . or .. segments, no backslashes or drive letters."
+    },
+    "check_status": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "FAIL",
+        "SKIPPED"
+      ]
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "governance_version",
+    "policy_id",
+    "required_checks",
+    "skipped_counts_as_pass",
+    "coverage_threshold",
+    "warning_budget",
+    "require_all_p0",
+    "require_signature",
+    "require_history_valid",
+    "require_environment_archive",
+    "required_artifacts"
+  ],
+  "properties": {
+    "governance_version": {
+      "$ref": "#/$defs/governance_version"
+    },
+    "policy_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+    },
+    "required_checks": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128
+      }
+    },
+    "skipped_counts_as_pass": {
+      "type": "boolean"
+    },
+    "coverage_threshold": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "warning_budget": {
+      "$ref": "#/$defs/count"
+    },
+    "require_all_p0": {
+      "type": "boolean"
+    },
+    "require_signature": {
+      "type": "boolean"
+    },
+    "require_history_valid": {
+      "type": "boolean"
+    },
+    "require_environment_archive": {
+      "type": "boolean"
+    },
+    "required_artifacts": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/rel_path"
+      }
+    }
+  }
+}

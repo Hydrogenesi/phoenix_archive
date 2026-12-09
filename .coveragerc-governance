@@ -1,0 +1,5 @@
+# Coverage scope for the governance merge gate (scripts it owns, not the rest of scripts/)
+[run]
+source = scripts
+omit =
+    scripts/pre_seal_diagnostics.py

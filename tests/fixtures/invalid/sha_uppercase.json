@@ -1,0 +1,17 @@
+{
+  "schema": "validation_summary",
+  "description": "uppercase sha",
+  "document": {
+    "governance_version": "1.0",
+    "run_id": "20261207T080000Z-4f2a9c1-1",
+    "commit_sha": "4F2A9C1E8B7D6A5F4E3D2C1B0A9F8E7D6C5B4A39",
+    "generated_at": "2026-12-07T08:00:00Z",
+    "total_tests": 120,
+    "passed": 120,
+    "failed": 0,
+    "p0_total": 12,
+    "p0_passed": 12,
+    "warnings": 3,
+    "coverage_percent": 91.5
+  }
+}

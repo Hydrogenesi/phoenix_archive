@@ -40,3 +40,7 @@ Thumbs.db
 *.tmp
 .cache/
 .pytest_cache/
+
+# Governance merge gate CI output
+reports/runs/
+reports/dashboard/

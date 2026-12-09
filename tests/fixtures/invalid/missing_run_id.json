@@ -1,0 +1,26 @@
+{
+  "schema": "provenance_status",
+  "description": "run_id missing",
+  "document": {
+    "governance_version": "1.0",
+    "commit_sha": "4f2a9c1e8b7d6a5f4e3d2c1b0a9f8e7d6c5b4a39",
+    "workflow_url": "https://github.com/Hydrogenesi/phoenix_archive/actions/runs/123456789",
+    "generated_at": "2026-12-07T08:00:00Z",
+    "run_dir": "reports/runs/20261207T080000Z-4f2a9c1-1",
+    "manifest": {
+      "path": "reports/runs/20261207T080000Z-4f2a9c1-1/manifest.json",
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "signature": {
+      "present": true,
+      "valid": true,
+      "method": "cosign-keyless",
+      "bundle_path": "reports/runs/20261207T080000Z-4f2a9c1-1/manifest.json.sigstore"
+    },
+    "history_valid": true,
+    "environment_archive": {
+      "path": "reports/runs/20261207T080000Z-4f2a9c1-1/environment.tar.gz",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  }
+}

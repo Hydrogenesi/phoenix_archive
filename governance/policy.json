@@ -1,0 +1,13 @@
+{
+  "governance_version": "1.0",
+  "policy_id": "phoenix-default",
+  "required_checks": ["schema-tests", "evaluator-tests", "integration-suite"],
+  "skipped_counts_as_pass": false,
+  "coverage_threshold": 80,
+  "warning_budget": 10,
+  "require_all_p0": true,
+  "require_signature": true,
+  "require_history_valid": true,
+  "require_environment_archive": true,
+  "required_artifacts": ["validation_summary.json", "status_checks.json", "environment.tar.gz"]
+}
