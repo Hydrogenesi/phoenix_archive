@@ -23,6 +23,9 @@ def count_problems(summary: dict, policy: dict | None = None) -> list[tuple[str,
         return [("COUNTS_INVALID", "count fields must be integers")]
     if g("passed") + g("failed") != g("total_tests"):
         out.append(("COUNTS_INCONSISTENT", f"passed ({g('passed')}) + failed ({g('failed')}) != total_tests ({g('total_tests')})"))
+    if g("p0_total") > g("total_tests") or g("p0_passed") > g("passed"):
+        out.append(("COUNTS_INCONSISTENT", "P0 counts exceed overall counts "
+                    f"(p0_total {g('p0_total')}/total {g('total_tests')}, p0_passed {g('p0_passed')}/passed {g('passed')})"))
     if g("p0_passed") > g("p0_total"):
         out.append(("COUNTS_INCONSISTENT", f"p0_passed ({g('p0_passed')}) > p0_total ({g('p0_total')})"))
     if g("total_tests") == 0:

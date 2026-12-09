@@ -26,6 +26,7 @@ class PathViolation(ValueError):
     """Raised when an artifact path is absolute, traverses, or escapes the run directory."""
 
     def __init__(self, code: str, message: str):
+        """Keep a machine-readable reason code alongside the message."""
         super().__init__(message)
         self.code = code
 
@@ -68,6 +69,9 @@ def resolve_artifact(root: Path, path: str, run_dir: str) -> Path:
     if code:
         raise PathViolation(code, f"{code}: {path!r}")
     real_run = (root / run_dir).resolve()
+    expected = Path(os.path.realpath(root)) / run_dir
+    if real_run != expected:  # reports/, reports/runs or the run dir itself is a symlink
+        raise PathViolation("PATH_OUTSIDE_RUN_DIR", f"PATH_OUTSIDE_RUN_DIR: run dir {run_dir!r} resolves to {real_run}")
     target = (root / path).resolve()
     if real_run != target and real_run not in target.parents:  # catches symlink escapes
         raise PathViolation("PATH_OUTSIDE_RUN_DIR", f"PATH_OUTSIDE_RUN_DIR: {path!r} resolves outside run dir")
@@ -86,6 +90,9 @@ def create_run_dir(root: Path, run_id: str) -> PurePosixPath:
     """Create reports/runs/<run-id>/. Fails if it already exists (runs are immutable)."""
     rel = run_dir_for(run_id)
     (root / rel).parent.mkdir(parents=True, exist_ok=True)
+    real_root = Path(os.path.realpath(root))
+    if Path(os.path.realpath(root / rel.parent)) != real_root / rel.parent:
+        raise PathViolation("PATH_OUTSIDE_RUN_DIR", f"PATH_OUTSIDE_RUN_DIR: {rel.parent} is a symlink out of the checkout")
     os.mkdir(root / rel)  # FileExistsError if reused
     return rel
 

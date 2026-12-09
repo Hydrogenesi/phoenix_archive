@@ -35,9 +35,11 @@ class Inputs:
 
 class _Findings:
     def __init__(self):
+        """Start with no findings."""
         self.items: list[dict] = []
 
     def add(self, control: str, code: str, message: str):
+        """Record one finding once; duplicates are dropped."""
         item = {"code": code, "control": control, "message": message[:1024]}
         if item not in self.items:
             self.items.append(item)
@@ -68,11 +70,11 @@ def _check_contract(inp: Inputs, f: _Findings):
         d = _d(doc)
         if "governance_version" not in d:
             f.add("contract", "GOVERNANCE_VERSION_MISSING", f"{label}: governance_version missing")
-        elif d["governance_version"] not in SUPPORTED_VERSIONS:
+        elif not isinstance(d["governance_version"], str) or d["governance_version"] not in SUPPORTED_VERSIONS:
             f.add("contract", "GOVERNANCE_VERSION_INVALID",
                   f"{label}: governance_version {d['governance_version']!r} not in {sorted(SUPPORTED_VERSIONS)}")
-    versions = {_d(x).get("governance_version") for x in (inp.policy, inp.provenance, inp.summary, inp.status) if x is not None}
-    versions.discard(None)
+    versions = {v for x in (inp.policy, inp.provenance, inp.summary, inp.status) if x is not None
+                for v in [_d(x).get("governance_version")] if isinstance(v, str)}
     if len(versions) > 1:
         f.add("contract", "GOVERNANCE_VERSION_MISMATCH", f"documents disagree on governance_version: {sorted(map(str, versions))}")
 
@@ -118,7 +120,9 @@ def _check_validation(inp: Inputs, f: _Findings):
     if not isinstance(inp.summary, dict):
         f.add("validation", "SUMMARY_MISSING", "validation summary missing")
         return
-    for code, msg in count_problems(inp.summary, _d(inp.policy)):
+    # policy thresholds are only trusted once the policy passes its schema (else SCHEMA_POLICY_INVALID blocks)
+    policy = inp.policy if isinstance(inp.policy, dict) and not schema_errors("governance_policy", inp.policy) else None
+    for code, msg in count_problems(inp.summary, policy):
         f.add("validation", code, msg)
 
 
@@ -170,7 +174,10 @@ def _signature_findings(inp: Inputs, f: _Findings, paths_ok: bool):
     if sig.get("valid") is not True:
         f.add("provenance", "SIGNATURE_INVALID", "signature verification failed")
         return
-    if not (paths_ok and sig.get("bundle_path")):
+    if not sig.get("bundle_path"):
+        f.add("provenance", "SIGNATURE_MISSING", "signature claimed valid but no bundle recorded")
+        return
+    if not paths_ok:
         return
     try:
         if not resolve_artifact(inp.root, sig["bundle_path"], prov["run_dir"]).is_file():
@@ -236,8 +243,8 @@ def _required_check_findings(name: str, entries: list[dict], skip_ok: bool, f: _
 
 def _check_status(inp: Inputs, f: _Findings):
     pol, st = _d(inp.policy), _d(inp.status)
-    checks = [c for c in st.get("checks") or [] if isinstance(c, dict)]
-    required = pol.get("required_checks", [])
+    checks = [c for c in st.get("checks") or [] if isinstance(c, dict) and isinstance(c.get("name"), str)]
+    required = [n for n in pol.get("required_checks") or [] if isinstance(n, str)]
     by_name: dict[str, list[dict]] = {}
     for c in checks:
         by_name.setdefault(c.get("name"), []).append(c)

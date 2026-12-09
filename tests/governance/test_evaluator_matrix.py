@@ -260,3 +260,28 @@ def test_missing_document_blocks(run, missing):
     r = _mutate(run, f)
     assert r["decision"] == "BLOCKED"
     assert schema_errors("merge_gate_result", r) == []
+
+
+def test_signature_valid_without_bundle_blocks(run):
+    def f(i, _): del i.provenance["signature"]["bundle_path"]
+    blocked_with(_mutate(run, f), "SIGNATURE_MISSING")
+
+
+def test_schema_invalid_policy_blocks_without_crashing(run):
+    def f(i, _):
+        i.policy["coverage_threshold"] = "eighty"
+        i.policy["warning_budget"] = "ten"
+    blocked_with(_mutate(run, f), "SCHEMA_POLICY_INVALID")
+
+
+@pytest.mark.parametrize("target,mutation", [
+    ("summary", lambda d: d.update(governance_version=["1.0"])),
+    ("provenance", lambda d: d.update(governance_version={"v": 1})),
+    ("status", lambda d: d["checks"].append({"name": ["x"], "status": "PASS"})),
+    ("policy", lambda d: d.update(required_checks=[["schema-tests"]])),
+])
+def test_malformed_fields_block_without_crashing(run, target, mutation):
+    def f(i, _): mutation(getattr(i, target))
+    r = _mutate(run, f)
+    assert r["decision"] == "BLOCKED"
+    assert schema_errors("merge_gate_result", r) == []

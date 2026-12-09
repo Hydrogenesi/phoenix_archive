@@ -4,6 +4,7 @@ import pytest
 
 from tests import schema_helper  # noqa: F401
 import build_validation_summary as bvs
+import validate_summary_counts as vsc
 import collect_status_checks as csc
 import generate_reports as gr
 import seal_run
@@ -30,6 +31,18 @@ def test_build_validation_summary(tmp_path):
     s = bvs.summarize(str(j), str(c), r"^tests\.governance\.", 2)
     assert s == {"total_tests": 4, "passed": 2, "failed": 2, "p0_total": 2, "p0_passed": 1,
                  "warnings": 2, "coverage_percent": 87.46}
+
+
+def test_skipped_p0_counts_as_incomplete(tmp_path):
+    j = tmp_path / "junit.xml"
+    j.write_text('''<?xml version="1.0"?><testsuites><testsuite>
+<testcase classname="tests.governance.test_x" name="a"/>
+<testcase classname="tests.governance.test_x" name="b"><skipped/></testcase>
+</testsuite></testsuites>''')
+    s = bvs.summarize(str(j), None, r"^tests\.governance\.", 0)
+    assert (s["p0_total"], s["p0_passed"], s["failed"]) == (2, 1, 1)
+    assert "P0_INCOMPLETE" in {c for c, _ in vsc.count_problems(
+        dict(s), {"coverage_threshold": 0, "warning_budget": 0, "require_all_p0": True})}
 
 
 def test_collect_status_checks_maps_results():
@@ -130,7 +143,7 @@ def test_build_validation_summary_rejects_xml_entities(tmp_path):
 def test_collect_status_checks_cli_reads_legs_dir(tmp_path):
     n = tmp_path / "needs.json"
     n.write_text(json.dumps({"integration-suite": {"result": "success"}}))
-    leg = tmp_path / "inputs" / "leg-integration-suite-3.12" / "r.json"
+    leg = tmp_path / "inputs" / "leg-integration-suite-3.12" / "legs" / "r.json"
     leg.parent.mkdir(parents=True)
     leg.write_text(json.dumps({"check": "integration-suite", "key": "py3.12", "result": "failure"}))
     out = tmp_path / "status.json"

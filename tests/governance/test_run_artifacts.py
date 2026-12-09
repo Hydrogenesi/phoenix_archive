@@ -49,7 +49,9 @@ def test_seal_and_verify(tmp_path):
     rd = str(ra.create_run_dir(tmp_path, rid))
     p = ra.write_artifact(tmp_path, rd, "a.txt", "hello")
     mpath, msha = ra.seal_run(tmp_path, rd, rid, [p])
-    assert not os.access(tmp_path / p, os.W_OK) or os.geteuid() == 0
+    import stat
+    for f in (tmp_path / p, tmp_path / mpath):
+        assert f.stat().st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH) == 0
     assert ra.verify_manifest(tmp_path, rd, mpath, msha, ["a.txt"]) == []
     manifest = json.loads((tmp_path / mpath).read_text())
     assert manifest["artifacts"] == [{"path": p, "sha256": ra.sha256_file(tmp_path / p)}]
@@ -135,3 +137,29 @@ def test_confine_accepts_inside(tmp_path):
 def test_cli_refuses_policy_outside_root(run, tmp_path):
     rc = emg.main(["--policy", "/etc/passwd", "--run-dir", run.run_dir, "--root", str(run.root)])
     assert rc == 2
+
+
+def test_create_run_dir_rejects_symlinked_runs_root(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    root = tmp_path / "repo"
+    (root / "reports").mkdir(parents=True)
+    (root / "reports" / "runs").symlink_to(outside)
+    with pytest.raises(ra.PathViolation):
+        ra.create_run_dir(root, ra.generate_run_id(SHA, 1, WHEN))
+
+
+def test_resolve_artifact_rejects_symlinked_run_dir(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "a.json").write_text("{}")
+    root = tmp_path / "repo"
+    (root / "reports" / "runs").mkdir(parents=True)
+    (root / "reports" / "runs" / "R").symlink_to(outside)
+    with pytest.raises(ra.PathViolation):
+        ra.resolve_artifact(root, "reports/runs/R/a.json", "reports/runs/R")
+
+
+@pytest.mark.parametrize("kw", [{"p0_total": 11, "p0_passed": 2}, {"passed": 1, "failed": 9, "p0_passed": 2}])
+def test_summary_p0_must_be_subset(kw):
+    assert "COUNTS_INCONSISTENT" in {c for c, _ in vsc.count_problems(_summary(**kw))}

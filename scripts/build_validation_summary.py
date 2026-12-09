@@ -25,13 +25,18 @@ def summarize(junit_path: str, coverage_path: str | None, p0_pattern: str, warni
     p0 = re.compile(p0_pattern)
     total = passed = failed = p0_total = p0_passed = 0
     for c in cases:
+        is_p0 = bool(p0.search(c.get("classname", "")))
         if c.find("skipped") is not None:
-            continue  # skipped tests are reported by status checks, not counted as run
+            if is_p0:  # a skipped P0 test is an unmet control: count it, never as passed
+                total += 1
+                failed += 1
+                p0_total += 1
+            continue
         ok = c.find("failure") is None and c.find("error") is None
         total += 1
         passed += ok
         failed += not ok
-        if p0.search(c.get("classname", "")):
+        if is_p0:
             p0_total += 1
             p0_passed += ok
     cov = 0.0

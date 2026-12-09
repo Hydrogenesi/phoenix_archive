@@ -1,4 +1,4 @@
-# reports/
+# REPORTS
 
 CI writes one immutable directory per gate run: `reports/runs/<run-id>/`, where
 run-id = `<UTC YYYYMMDDTHHMMSSZ>-<7-char commit>-<attempt>`. Contents:
@@ -15,3 +15,10 @@ run-id = `<UTC YYYYMMDDTHHMMSSZ>-<7-char commit>-<attempt>`. Contents:
 
 `reports/dashboard/` is rebuilt from `merge_gate_result.json` files only.
 Both folders are CI output and are git-ignored; they are kept as workflow artifacts (90 days).
+
+---
+
+**Version**: 1.0.0
+**Status**: EXPERIMENTAL
+**Lineage**: ROOT::GEN-1
+**Sovereignty**: EMERGING

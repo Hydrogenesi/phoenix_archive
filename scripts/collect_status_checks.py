@@ -47,7 +47,7 @@ def main(argv=None) -> int:
         needs = json.load(fh)
     legs = []
     legs_dir = confine(a.legs_dir) if a.legs_dir else None
-    for path in sorted(legs_dir.glob("leg-*/*.json")) if legs_dir else []:
+    for path in sorted(legs_dir.glob("leg-*/**/*.json")) if legs_dir else []:
         with open(confine(path, legs_dir), encoding="utf-8") as fh:
             legs.append(json.load(fh))
     doc = {"governance_version": "1.0", "run_id": a.run_id, "commit_sha": a.commit_sha,
@@ -60,6 +60,9 @@ def main(argv=None) -> int:
     with open(confine(a.output), "x", encoding="utf-8") as fh:
         json.dump(doc, fh, indent=2)
         fh.write("\n")
+    for c in doc["checks"]:
+        legs = ", ".join(f"{m['key']}={m['status']}" for m in c.get("matrix", []))
+        print(f"{c['name']}: {c['status']}" + (f" [{legs}]" if legs else ""))
     return 0
 
 
