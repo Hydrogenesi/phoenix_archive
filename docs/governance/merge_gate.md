@@ -47,7 +47,7 @@ commit mismatch, missing files and policy-driven thresholds.
 
 ## Run locally
 ```
-pip install -r requirements-governance.txt
+pip install --only-binary :all: --require-hashes -r requirements-governance.txt
 python -m pytest tests/governance --cov=scripts --cov-config=.coveragerc-governance
 ```
 
@@ -55,3 +55,4 @@ python -m pytest tests/governance --cov=scripts --cov-config=.coveragerc-governa
 - Fork PRs get no OIDC token, so they cannot be signed and are BLOCKED while `require_signature` is true.
 - P0 tests are identified by classname (`--p0-pattern`, default the governance suite).
 - Third-party actions are pinned to full commit SHAs (tag in a trailing comment).
+- Dependencies are hash-locked in `requirements-governance.txt` (edit `requirements-governance.in`, then re-run pip-compile as noted at its top).

@@ -19,7 +19,7 @@ from validate_summary_counts import count_problems
 
 CONTROLS = ("schema", "contract", "metadata", "validation", "artifact", "provenance", "status_checks", "paths")
 SUPPORTED_VERSIONS = {GOVERNANCE_VERSION}
-WORKFLOW_URL_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[0-9]+(/attempts/[0-9]+)?$")
+WORKFLOW_URL_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/\d+(/attempts/\d+)?$", re.ASCII)
 ZERO_SHA = "0" * 40
 _PLACEHOLDER_SHA256 = "0" * 64
 

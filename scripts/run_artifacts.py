@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 
 RUNS_ROOT = PurePosixPath("reports/runs")
-RUN_ID_RE = re.compile(r"^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}-[0-9]{1,6}$")
+RUN_ID_RE = re.compile(r"^\d{8}T\d{6}Z-[0-9a-f]{7}-\d{1,6}$", re.ASCII)
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 MANIFEST_NAME = "manifest.json"
 GOVERNANCE_VERSION = "1.0"

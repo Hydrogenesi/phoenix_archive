@@ -90,7 +90,8 @@ def test_reports_reflect_gate_results_only(run, tmp_path):
     assert [h["decision"] for h in hist] == ["APPROVED"]
     assert "approved" in (out / "badge.svg").read_text()
     md = (out / "dashboard.md").read_text()
-    assert "Latest:** APPROVED" in md and "Ignored 1 malformed" in md
+    assert "Latest:** APPROVED" in md
+    assert "Ignored 1 malformed" in md
     assert json.loads((out / "trend.json").read_text())["approval_rate"] == 1.0
 
 
