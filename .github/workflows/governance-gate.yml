@@ -1,0 +1,266 @@
+name: Governance merge gate
+
+# Policy-driven merge gate. Required status check for main: "gate".
+# The decision lives in reports/runs/<run-id>/merge_gate_result.json (uploaded as an artifact).
+
+on:
+  pull_request:          # never pull_request_target: fork code must not see secrets or write tokens
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}          # every job opts in to exactly what it needs
+
+concurrency:
+  group: governance-gate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  schema-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-governance.txt
+      - run: pip install -r requirements-governance.txt
+      - run: python -m pytest -q tests/governance/test_schemas.py
+
+  evaluator-tests:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-governance.txt
+      - run: pip install -r requirements-governance.txt
+      - name: Run governance suite with coverage
+        run: |
+          set -o pipefail
+          python -m pytest tests/governance --junitxml=junit.xml \
+            --cov=scripts --cov-report=json:coverage.json --cov-report=term 2>&1 | tee pytest.log
+      - name: Count warnings
+        if: always()
+        run: |
+          n=$(tail -n 1 pytest.log | grep -oE '[0-9]+ warnings?' | grep -oE '[0-9]+' || true)
+          echo "${n:-0}" > warnings.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-test-reports
+          path: |
+            junit.xml
+            coverage.json
+            warnings.txt
+          retention-days: 14
+          if-no-files-found: warn
+
+  integration-suite:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements-governance.txt
+      - run: pip install -r requirements-governance.txt
+      - name: Run existing integration tests (same file integration.yml runs)
+        id: tests
+        run: python -m pytest -q tests/test_integration.py
+      - name: Record matrix leg result
+        if: always()
+        env:
+          LEG: ${{ matrix.python }}
+          RESULT: ${{ steps.tests.outcome }}
+        run: |
+          mkdir -p legs
+          printf '{"check":"integration-suite","key":"py%s","result":"%s"}\n' "$LEG" "$RESULT" > "legs/integration-suite-$LEG.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: leg-integration-suite-${{ matrix.python }}
+          path: legs/
+          retention-days: 14
+
+  gate:
+    needs: [schema-tests, evaluator-tests, integration-suite]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write    # keyless signing; GitHub withholds the token on fork PRs, so forks are BLOCKED unless policy allows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-governance.txt
+      - run: pip install -r requirements-governance.txt
+
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: inputs/
+
+      - name: Create run directory
+        id: run
+        env:
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          rid=$(python scripts/seal_run.py init --commit-sha "$GITHUB_SHA" --attempt "$ATTEMPT")
+          echo "id=$rid" >> "$GITHUB_OUTPUT"
+          echo "dir=reports/runs/$rid" >> "$GITHUB_OUTPUT"
+
+      - name: Build validation summary
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
+        run: |
+          mkdir -p staging
+          w=$(cat inputs/gate-test-reports/warnings.txt 2>/dev/null || echo 0)
+          if [ -f inputs/gate-test-reports/junit.xml ]; then
+            python scripts/build_validation_summary.py --junit inputs/gate-test-reports/junit.xml \
+              --coverage inputs/gate-test-reports/coverage.json --warnings "$w" \
+              --run-id "$RUN_ID" --commit-sha "$GITHUB_SHA" --output staging/validation_summary.json
+          else
+            echo "::warning::no junit report; the gate will block on a missing validation summary"
+          fi
+
+      - name: Collect status checks
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          printf '%s' "$NEEDS" > needs.json
+          python scripts/collect_status_checks.py --needs-json needs.json \
+            --legs-glob 'inputs/leg-*/*.json' --run-id "$RUN_ID" --commit-sha "$GITHUB_SHA" \
+            --output staging/status_checks.json
+
+      - name: Archive environment
+        run: |
+          mkdir -p env
+          python -VV > env/python.txt
+          pip freeze > env/pip-freeze.txt
+          uname -a > env/uname.txt
+          printf '%s\n' "$GITHUB_SHA" "$GITHUB_WORKFLOW_REF" "$RUNNER_OS" "$ImageOS" "$ImageVersion" > env/runner.txt
+          tar --sort=name --mtime='@0' --owner=0 --group=0 --numeric-owner -czf staging/environment.tar.gz -C env .
+
+      - name: Seal manifest
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
+        run: |
+          args=()
+          for f in staging/*; do args+=(--artifact "$f"); done
+          python scripts/seal_run.py seal --run-id "$RUN_ID" "${args[@]}"
+
+      - name: Install cosign
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        uses: sigstore/cosign-installer@v3
+
+      - name: Sign and verify manifest (keyless)
+        id: sign
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          RUN_DIR: ${{ steps.run.outputs.dir }}
+        run: |
+          cosign sign-blob --yes --bundle "$RUN_DIR/manifest.json.sigstore" "$RUN_DIR/manifest.json"
+          cosign verify-blob --bundle "$RUN_DIR/manifest.json.sigstore" \
+            --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$RUN_DIR/manifest.json"
+
+      - name: Validate history
+        id: history
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          ok=true
+          [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || ok=false
+          if [ "$EVENT" = "pull_request" ]; then
+            git merge-base --is-ancestor "$BASE_SHA" "$GITHUB_SHA" || ok=false
+          fi
+          echo "valid=$ok" >> "$GITHUB_OUTPUT"
+
+      - name: Write provenance
+        env:
+          RUN_ID: ${{ steps.run.outputs.id }}
+          RUN_DIR: ${{ steps.run.outputs.dir }}
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+          SIGN_OUTCOME: ${{ steps.sign.outcome }}
+          HISTORY_VALID: ${{ steps.history.outputs.valid }}
+        run: |
+          bundle=""; valid=false
+          if [ -f "$RUN_DIR/manifest.json.sigstore" ]; then bundle=manifest.json.sigstore; fi
+          if [ "$SIGN_OUTCOME" = "success" ]; then valid=true; fi
+          python scripts/seal_run.py provenance --run-id "$RUN_ID" --commit-sha "$GITHUB_SHA" \
+            --workflow-url "$WORKFLOW_URL" --signature-bundle "$bundle" --signature-valid "$valid" \
+            --history-valid "${HISTORY_VALID:-false}"
+
+      - name: Evaluate merge gate
+        id: evaluate
+        continue-on-error: true
+        env:
+          RUN_DIR: ${{ steps.run.outputs.dir }}
+        run: python scripts/evaluate_merge_gate.py --policy governance/policy.json --run-dir "$RUN_DIR"
+
+      - name: Generate reports
+        if: always()
+        run: |
+          python scripts/generate_reports.py --runs-root reports/runs --out reports/dashboard
+          cat reports/dashboard/dashboard.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: governance-run-${{ steps.run.outputs.id || github.run_id }}
+          path: |
+            reports/runs/
+            reports/dashboard/
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Enforce decision
+        if: always()
+        env:
+          OUTCOME: ${{ steps.evaluate.outcome }}
+        run: |
+          if [ "$OUTCOME" != "success" ]; then
+            echo "::error::Merge gate BLOCKED. See the job summary and the governance-run artifact."
+            exit 1
+          fi
+          echo "Merge gate APPROVED."
