@@ -116,3 +116,11 @@ def test_validate_summary_counts_cli(tmp_path):
     p.write_text(json.dumps({"coverage_threshold": 80, "warning_budget": 5, "require_all_p0": True}))
     assert vsc.main([str(s)]) == 0
     assert vsc.main([str(s), "--policy", str(p)]) == 1
+
+
+def test_build_validation_summary_rejects_xml_entities(tmp_path):
+    from defusedxml import EntitiesForbidden
+    j = tmp_path / "bomb.xml"
+    j.write_text('<?xml version="1.0"?><!DOCTYPE t [<!ENTITY a "aaaa">]><testsuites>&a;</testsuites>')
+    with pytest.raises(EntitiesForbidden):
+        bvs.summarize(str(j), None, ".", 0)
