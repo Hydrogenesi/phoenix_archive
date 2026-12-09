@@ -26,9 +26,9 @@ jobs:
       contents: read
     timeout-minutes: 10
     steps:
+      # persist-credentials stays at its default: with it off, checkout@v4 runs a submodule
+      # cleanup that dies on this repo's gitlinks that have no .gitmodules entry. Tokens are read-only.
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -43,9 +43,9 @@ jobs:
       contents: read
     timeout-minutes: 10
     steps:
+      # persist-credentials stays at its default: with it off, checkout@v4 runs a submodule
+      # cleanup that dies on this repo's gitlinks that have no .gitmodules entry. Tokens are read-only.
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -83,9 +83,9 @@ jobs:
       matrix:
         python: ["3.11", "3.12"]
     steps:
+      # persist-credentials stays at its default: with it off, checkout@v4 runs a submodule
+      # cleanup that dies on this repo's gitlinks that have no .gitmodules entry. Tokens are read-only.
       - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -122,7 +122,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
